@@ -11,7 +11,9 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (r) => r,
   (err) => {
-    if (err.response?.status === 401) {
+    // 401 no próprio login = senha errada: deixa a tela mostrar o erro em vez de recarregar
+    const ehLogin = err.config?.url?.includes('/auth/login');
+    if (err.response?.status === 401 && !ehLogin) {
       localStorage.removeItem('token');
       window.location.href = '/login';
     }
