@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../services/api';
 import ImageUpload from '../components/ImageUpload';
+import OrcamentoModal from '../components/OrcamentoModal';
 
 const STATUS_ITEM = ['pendente', 'em_producao', 'pronto', 'entregue', 'cancelado'];
 const STATUS_LABEL: Record<string, string> = {
@@ -70,6 +71,7 @@ export default function PedidoFormPage() {
   const [loading, setLoading] = useState(false);
   const [abaPagamento, setAbaPagamento] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [orcamentoAberto, setOrcamentoAberto] = useState(false);
 
   const [form, setForm] = useState({
     cliente_id: '',
@@ -213,6 +215,25 @@ export default function PedidoFormPage() {
     }
   }
 
+  const clienteSelecionado = clientes.find((c) => String(c.id) === form.cliente_id);
+  const itensOrcamento = itens
+    .filter((it) => it.status !== 'cancelado' && (it.descricao_personalizacao.trim() || it.produto_id))
+    .map((it) => {
+      const produto = produtos.find((p) => String(p.id) === it.produto_id)?.nome;
+      const desc = it.descricao_personalizacao.trim();
+      return {
+        quantidade: Number(it.quantidade) || 1,
+        descricao: produto && desc ? `${produto} - ${desc}` : produto || desc,
+        valor: Number(it.valor) || 0,
+      };
+    });
+
+  function abrirOrcamento() {
+    if (!clienteSelecionado) { alert('Selecione o cliente antes de gerar o orçamento.'); return; }
+    if (!itensOrcamento.length) { alert('Adicione ao menos um item com produto ou descrição.'); return; }
+    setOrcamentoAberto(true);
+  }
+
   async function handleDelete() {
     if (!confirm('Excluir este pedido?')) return;
     await api.delete(`/pedidos/${id}`);
@@ -237,8 +258,20 @@ export default function PedidoFormPage() {
 
       <div className="flex items-center gap-2">
         <button onClick={() => navigate(-1)} className="text-gray-500 text-xl min-h-[44px] px-1">←</button>
-        <h1 className="text-xl font-bold">{isEdicao ? 'Editar pedido' : 'Novo pedido'}</h1>
+        <h1 className="text-xl font-bold flex-1">{isEdicao ? 'Editar pedido' : 'Novo pedido'}</h1>
+        <button type="button" onClick={abrirOrcamento} className="btn-secondary text-xs px-3 py-2 whitespace-nowrap">
+          📄 Orçamento
+        </button>
       </div>
+
+      {orcamentoAberto && clienteSelecionado && (
+        <OrcamentoModal
+          clienteNome={clienteSelecionado.nome}
+          clienteTelefone={clienteSelecionado.telefone}
+          itens={itensOrcamento}
+          onClose={() => setOrcamentoAberto(false)}
+        />
+      )}
 
       <div className="flex gap-1 border-b border-gray-200">
         <button
