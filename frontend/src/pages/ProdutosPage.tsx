@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import api from '../services/api';
 import ImageUpload from '../components/ImageUpload';
+import { comprimirImagem } from '../utils/imagem';
 
 function ProdutoForm({ id }: { id?: string }) {
   const navigate = useNavigate();
@@ -26,7 +27,8 @@ function ProdutoForm({ id }: { id?: string }) {
           catalogo_online: !!p.catalogo_online,
           valor_base: String(p.valor_base || ''),
         });
-        setImagens((p.imagens || []).map((img: any) => img.imagem_base64));
+        // Fotos antigas foram gravadas sem compressão: reduz ao abrir para que o próximo salvar as deixe leves.
+        Promise.all((p.imagens || []).map((img: any) => comprimirImagem(img.imagem_base64))).then(setImagens);
       });
     }
   }, [id]);
@@ -131,8 +133,13 @@ function ProdutoLista() {
   const navigate = useNavigate();
   const [produtos, setProdutos] = useState<any[]>([]);
   const [busca, setBusca] = useState('');
+  const [carregando, setCarregando] = useState(true);
 
-  useEffect(() => { api.get('/produtos').then((r) => setProdutos(r.data)); }, []);
+  useEffect(() => {
+    api.get('/produtos')
+      .then((r) => setProdutos(r.data))
+      .finally(() => setCarregando(false));
+  }, []);
 
   const filtrados = produtos.filter((p) => p.nome.toLowerCase().includes(busca.toLowerCase()));
 
@@ -144,7 +151,8 @@ function ProdutoLista() {
       </div>
       <input className="input" placeholder="Buscar produto..." value={busca} onChange={(e) => setBusca(e.target.value)} />
       <div className="space-y-2">
-        {filtrados.length === 0 && <div className="card text-center text-gray-400 py-8">Nenhum produto encontrado</div>}
+        {carregando && <div className="card text-center text-gray-400 py-8">Carregando produtos...</div>}
+        {!carregando && filtrados.length === 0 && <div className="card text-center text-gray-400 py-8">Nenhum produto encontrado</div>}
         {filtrados.map((p) => (
           <button key={p.id} onClick={() => navigate(`/produtos/${p.id}`)} className="card w-full text-left flex items-center gap-3 hover:border-rose-300 transition-colors">
             {p.imagens?.[0] && (

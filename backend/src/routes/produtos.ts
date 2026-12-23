@@ -13,15 +13,22 @@ async function carregarImagens(conn: any, produtoId: number) {
   return imgs;
 }
 
-router.get('/', async (_req: AuthRequest, res: Response) => {
-  const [rows] = await pool.execute<any[]>(`
-    SELECT p.*, c.nome AS categoria_nome
+// Lista leve: só a foto de capa (primeira). Com ?imagens=0 não traz foto nenhuma.
+router.get('/', async (req: AuthRequest, res: Response) => {
+  const semImagens = req.query.imagens === '0';
+  const capa = semImagens
+    ? 'NULL'
+    : `(SELECT pi.imagem_base64 FROM produto_imagens pi
+         WHERE pi.produto_id = p.id ORDER BY pi.ordem, pi.id LIMIT 1)`;
+  const [rows] = await pool.query<any[]>(`
+    SELECT p.*, c.nome AS categoria_nome, ${capa} AS capa
     FROM produtos p
     LEFT JOIN categorias c ON c.id = p.categoria_id
     ORDER BY p.nome
   `);
   for (const p of rows) {
-    p.imagens = await carregarImagens(pool, p.id);
+    p.imagens = p.capa ? [{ imagem_base64: p.capa, ordem: 0 }] : [];
+    delete p.capa;
   }
   res.json(rows);
 });

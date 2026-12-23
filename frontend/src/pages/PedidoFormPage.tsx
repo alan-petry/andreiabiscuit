@@ -85,7 +85,7 @@ export default function PedidoFormPage() {
 
   useEffect(() => {
     api.get('/clientes').then((r) => setClientes(r.data));
-    api.get('/produtos').then((r) => setProdutos(r.data));
+    api.get('/produtos', { params: { imagens: 0 } }).then((r) => setProdutos(r.data));
     if (id) {
       api.get(`/pedidos/${id}`).then((r) => {
         const p = r.data;
@@ -217,13 +217,13 @@ export default function PedidoFormPage() {
 
   const clienteSelecionado = clientes.find((c) => String(c.id) === form.cliente_id);
   const itensOrcamento = itens
-    .filter((it) => it.status !== 'cancelado' && (it.descricao_personalizacao.trim() || it.produto_id))
+    .filter((it) => it.status !== 'cancelado' && (it.descricao_personalizacao.trim() || it.observacao.trim() || it.produto_id))
     .map((it) => {
       const produto = produtos.find((p) => String(p.id) === it.produto_id)?.nome;
-      const desc = it.descricao_personalizacao.trim();
+      const partes = [produto, it.descricao_personalizacao.trim(), it.observacao.trim()].filter(Boolean);
       return {
         quantidade: Number(it.quantidade) || 1,
-        descricao: produto && desc ? `${produto} - ${desc}` : produto || desc,
+        descricao: partes.join(' - '),
         valor: Number(it.valor) || 0,
       };
     });
@@ -420,6 +420,8 @@ export default function PedidoFormPage() {
                   </div>
                 </div>
               ))}
+
+              <button type="button" onClick={addItem} className="btn-secondary w-full py-3">+ Item</button>
             </div>
           </div>
         ) : (

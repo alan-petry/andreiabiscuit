@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import Lightbox from './Lightbox';
+import { lerImagemComprimida } from '../utils/imagem';
 
 interface Props {
   imagens: string[];
@@ -15,16 +16,7 @@ export default function ImageUpload({ imagens, onChange, maxImagens = 3 }: Props
     if (!files) return;
     const disponivel = maxImagens - imagens.length;
     const selecionados = Array.from(files).slice(0, disponivel);
-    Promise.all(
-      selecionados.map(
-        (file) =>
-          new Promise<string>((resolve) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result as string);
-            reader.readAsDataURL(file);
-          }),
-      ),
-    ).then((novas) => onChange([...imagens, ...novas]));
+    Promise.all(selecionados.map(lerImagemComprimida)).then((novas) => onChange([...imagens, ...novas]));
   }
 
   function remover(e: React.MouseEvent, idx: number) {
