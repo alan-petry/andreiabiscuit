@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import api from '../services/api';
 import ImageUpload from '../components/ImageUpload';
-import { comprimirImagem } from '../utils/imagem';
+import { Foto, fotosDoServidor, fotosParaEnvio } from '../utils/imagem';
 
 function ProdutoForm({ id }: { id?: string }) {
   const navigate = useNavigate();
@@ -11,7 +11,7 @@ function ProdutoForm({ id }: { id?: string }) {
     nome: '', categoria_id: '', descricao: '', dimensoes: '',
     catalogo_online: false, valor_base: '',
   });
-  const [imagens, setImagens] = useState<string[]>([]);
+  const [imagens, setImagens] = useState<Foto[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -27,8 +27,7 @@ function ProdutoForm({ id }: { id?: string }) {
           catalogo_online: !!p.catalogo_online,
           valor_base: String(p.valor_base || ''),
         });
-        // Fotos antigas foram gravadas sem compressão: reduz ao abrir para que o próximo salvar as deixe leves.
-        Promise.all((p.imagens || []).map((img: any) => comprimirImagem(img.imagem_base64))).then(setImagens);
+        setImagens(fotosDoServidor(p.imagens));
       });
     }
   }, [id]);
@@ -45,7 +44,7 @@ function ProdutoForm({ id }: { id?: string }) {
         ...form,
         categoria_id: form.categoria_id ? Number(form.categoria_id) : null,
         valor_base: Number(form.valor_base) || 0,
-        imagens: imagens.map((img, ordem) => ({ imagem_base64: img, ordem })),
+        imagens: fotosParaEnvio(imagens),
       };
       if (id) await api.put(`/produtos/${id}`, payload);
       else await api.post('/produtos', payload);
@@ -115,7 +114,7 @@ function ProdutoForm({ id }: { id?: string }) {
 
         <div>
           <label className="label">Fotos do produto (máx. 10)</label>
-          <ImageUpload imagens={imagens} onChange={setImagens} maxImagens={10} />
+          <ImageUpload fotos={imagens} onChange={setImagens} maxImagens={10} originalBase="/produtos/imagens" />
         </div>
 
         <div className="flex gap-2 pt-2">

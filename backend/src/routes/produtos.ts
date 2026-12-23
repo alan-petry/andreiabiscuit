@@ -1,17 +1,24 @@
 import { Router, Response } from 'express';
 import { pool } from '../db/connection';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
+import { enviarOriginal, sincronizarImagens } from '../db/imagens';
 
 const router = Router();
 router.use(authMiddleware);
 
+const MAX_IMAGENS = 10;
+
 async function carregarImagens(conn: any, produtoId: number) {
   const [imgs] = await conn.execute(
-    'SELECT id, imagem_base64, ordem FROM produto_imagens WHERE produto_id = ? ORDER BY ordem',
+    'SELECT id, imagem_base64, ordem FROM produto_imagens WHERE produto_id = ? ORDER BY ordem, id',
     [produtoId],
   );
   return imgs;
 }
+
+router.get('/imagens/:id/original', async (req: AuthRequest, res: Response) => {
+  await enviarOriginal(res, 'produto_imagens', req.params.id);
+});
 
 // Lista leve: só a foto de capa (primeira). Com ?imagens=0 não traz foto nenhuma.
 router.get('/', async (req: AuthRequest, res: Response) => {
@@ -19,8 +26,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
   const capa = semImagens
     ? 'NULL'
     : `(SELECT pi.imagem_base64 FROM produto_imagens pi
-         WHERE pi.produto_id = p.id ORDER BY pi.ordem, pi.id LIMIT 1)`;
-  const [rows] = await pool.query<any[]>(`
+         WHERE pi.produto_id = p.id ORDER BY pi.ordem, pi.id LIMIT 1)`;  const [rows] = await pool.query<any[]>(`
     SELECT p.*, c.nome AS categoria_nome, ${capa} AS capa
     FROM produtos p
     LEFT JOIN categorias c ON c.id = p.categoria_id
@@ -57,7 +63,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
       [nome, categoria_id || null, descricao || null, dimensoes || null, catalogo_online ? 1 : 0, valor_base || 0],
     );
     const produtoId = result.insertId;
-    await salvarImagens(conn, produtoId, imagens);
+    if (Array.isArray(imagens)) await sincronizarImagens(conn, 'produto_imagens', produtoId, imagens, MAX_IMAGENS);
     await conn.commit();
     const [rows] = await pool.execute<any[]>('SELECT * FROM produtos WHERE id = ?', [produtoId]);
     rows[0].imagens = await carregarImagens(pool, produtoId);
@@ -81,10 +87,7 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
       'UPDATE produtos SET nome=?, categoria_id=?, descricao=?, dimensoes=?, catalogo_online=?, valor_base=? WHERE id=?',
       [nome, categoria_id || null, descricao || null, dimensoes || null, catalogo_online ? 1 : 0, valor_base || 0, id],
     );
-    if (Array.isArray(imagens)) {
-      await conn.execute('DELETE FROM produto_imagens WHERE produto_id = ?', [id]);
-      await salvarImagens(conn, id, imagens);
-    }
+    if (Array.isArray(imagens)) await sincronizarImagens(conn, 'produto_imagens', id, imagens, MAX_IMAGENS);
     await conn.commit();
     const [rows] = await pool.execute<any[]>('SELECT * FROM produtos WHERE id = ?', [id]);
     rows[0].imagens = await carregarImagens(pool, id);
@@ -101,16 +104,5 @@ router.delete('/:id', async (req: AuthRequest, res: Response) => {
   await pool.execute('DELETE FROM produtos WHERE id = ?', [req.params.id]);
   res.status(204).send();
 });
-
-async function salvarImagens(conn: any, produtoId: number, imagens: any[]) {
-  if (!Array.isArray(imagens)) return;
-  const lista = imagens.slice(0, 10);
-  for (let i = 0; i < lista.length; i++) {
-    await conn.execute(
-      'INSERT INTO produto_imagens (produto_id, imagem_base64, ordem) VALUES (?, ?, ?)',
-      [produtoId, lista[i].imagem_base64 ?? lista[i], i],
-    );
-  }
-}
 
 export default router;

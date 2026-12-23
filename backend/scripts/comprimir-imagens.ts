@@ -1,6 +1,8 @@
 /**
- * Comprime as fotos já gravadas (produto_imagens e item_imagens).
+ * Gera a versão leve das fotos já gravadas (produto_imagens e item_imagens).
  * Mesmo padrão do upload no app: máx. 1280px no maior lado, JPEG qualidade 80.
+ * Não apaga nada: a foto atual vai para original_base64 e a leve para imagem_base64.
+ * Requer a migration da coluna original_base64 (npm run migrate).
  *
  * Uso (na pasta backend, com o .env apontando para o banco desejado):
  *   npx tsx scripts/comprimir-imagens.ts            -> só simula e mostra o ganho
@@ -34,7 +36,7 @@ async function comprimir(dataUrl: string): Promise<string | null> {
 
 async function processarTabela(tabela: (typeof TABELAS)[number]) {
   const [ids] = await pool.query<any[]>(
-    `SELECT id FROM ${tabela} WHERE LENGTH(imagem_base64) > ? ORDER BY id`,
+    `SELECT id FROM ${tabela} WHERE original_base64 IS NULL AND LENGTH(imagem_base64) > ? ORDER BY id`,
     [TAMANHO_MIN],
   );
   let antes = 0;
@@ -53,7 +55,11 @@ async function processarTabela(tabela: (typeof TABELAS)[number]) {
       alteradas++;
       console.log(`  ${tabela} #${id}: ${kb(original.length)} -> ${kb(nova.length)}`);
       if (APLICAR) {
-        await pool.query(`UPDATE ${tabela} SET imagem_base64 = ? WHERE id = ?`, [nova, id]);
+        await pool.query(
+          `UPDATE ${tabela} SET original_base64 = imagem_base64, imagem_base64 = ?
+            WHERE id = ? AND original_base64 IS NULL`,
+          [nova, id],
+        );
       }
     } catch (err) {
       falhas++;

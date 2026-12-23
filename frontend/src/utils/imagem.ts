@@ -32,6 +32,29 @@ function lerArquivo(file: File): Promise<string> {
   });
 }
 
-export async function lerImagemComprimida(file: File): Promise<string> {
-  return comprimirImagem(await lerArquivo(file));
+/**
+ * Foto no formulário. `src` é sempre a versão leve (exibição).
+ * Já gravada: tem `id` (a original fica no servidor).
+ * Recém-escolhida: tem `original` (enviada junto ao salvar).
+ */
+export interface Foto {
+  id?: number;
+  src: string;
+  original?: string;
+}
+
+export async function lerFoto(file: File): Promise<Foto> {
+  const original = await lerArquivo(file);
+  const src = await comprimirImagem(original);
+  return { src, original: src === original ? undefined : original };
+}
+
+export function fotosDoServidor(imagens: any[] | undefined): Foto[] {
+  return (imagens || []).map((img) => ({ id: img.id, src: img.imagem_base64 }));
+}
+
+export function fotosParaEnvio(fotos: Foto[]) {
+  return fotos.map((f, ordem) =>
+    f.id ? { id: f.id, ordem } : { imagem_base64: f.src, original_base64: f.original ?? null, ordem },
+  );
 }

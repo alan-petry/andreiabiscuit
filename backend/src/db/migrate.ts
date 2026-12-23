@@ -94,6 +94,10 @@ const migrations = [
   `ALTER TABLE itens_pedido ADD COLUMN valor_unitario DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER quantidade`,
 
   `ALTER TABLE clientes ADD COLUMN endereco TEXT AFTER telefone`,
+
+  // imagem_base64 = versão leve (exibição); original_base64 = foto original, aberta só ao ampliar
+  `ALTER TABLE produto_imagens ADD COLUMN original_base64 MEDIUMTEXT NULL AFTER imagem_base64`,
+  `ALTER TABLE item_imagens ADD COLUMN original_base64 MEDIUMTEXT NULL AFTER imagem_base64`,
 ];
 
 async function migrate() {

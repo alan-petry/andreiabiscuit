@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import api from '../services/api';
 import ImageUpload from '../components/ImageUpload';
 import OrcamentoModal from '../components/OrcamentoModal';
+import { Foto, fotosDoServidor, fotosParaEnvio } from '../utils/imagem';
 
 const STATUS_ITEM = ['pendente', 'em_producao', 'pronto', 'entregue', 'cancelado'];
 const STATUS_LABEL: Record<string, string> = {
@@ -33,7 +34,7 @@ interface Item {
   status: string;
   previsao_entrega: string;
   data_entrega: string;
-  imagens: string[];
+  imagens: Foto[];
 }
 
 interface Pagamento {
@@ -113,7 +114,7 @@ export default function PedidoFormPage() {
             status: i.status,
             previsao_entrega: i.previsao_entrega?.split('T')[0] || '',
             data_entrega: i.data_entrega?.split('T')[0] || '',
-            imagens: (i.imagens || []).map((img: any) => img.imagem_base64),
+            imagens: fotosDoServidor(i.imagens),
             };
           }),
         );
@@ -181,7 +182,7 @@ export default function PedidoFormPage() {
           valor: Number(it.valor) || 0,
           previsao_entrega: it.previsao_entrega || null,
           data_entrega: it.data_entrega || null,
-          imagens: it.imagens.map((img, ordem) => ({ imagem_base64: img, ordem })),
+          imagens: fotosParaEnvio(it.imagens),
         })),
       };
 
@@ -416,7 +417,7 @@ export default function PedidoFormPage() {
 
                   <div>
                     <label className="label">Fotos de referência (máx. 3)</label>
-                    <ImageUpload imagens={item.imagens} onChange={(imgs) => setItem(idx, 'imagens', imgs)} />
+                    <ImageUpload fotos={item.imagens} onChange={(imgs) => setItem(idx, 'imagens', imgs)} originalBase="/pedidos/imagens" />
                   </div>
                 </div>
               ))}

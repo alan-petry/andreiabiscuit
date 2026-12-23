@@ -1,9 +1,16 @@
 import { Router, Response } from 'express';
 import { pool } from '../db/connection';
 import { authMiddleware, AuthRequest } from '../middleware/auth';
+import { enviarOriginal, sincronizarImagens } from '../db/imagens';
 
 const router = Router();
 router.use(authMiddleware);
+
+const MAX_IMAGENS_ITEM = 3;
+
+router.get('/imagens/:id/original', async (req: AuthRequest, res: Response) => {
+  await enviarOriginal(res, 'item_imagens', req.params.id);
+});
 
 router.get('/', async (req: AuthRequest, res: Response) => {
   const { status, cliente_id, data_inicio, data_fim } = req.query;
@@ -58,7 +65,7 @@ router.get('/:id', async (req: AuthRequest, res: Response) => {
 
   for (const item of itens) {
     const [imgs] = await pool.execute<any[]>(
-      'SELECT id, imagem_base64, ordem FROM item_imagens WHERE item_pedido_id = ? ORDER BY ordem',
+      'SELECT id, imagem_base64, ordem FROM item_imagens WHERE item_pedido_id = ? ORDER BY ordem, id',
       [item.id],
     );
     item.imagens = imgs;
@@ -107,12 +114,8 @@ router.post('/', async (req: AuthRequest, res: Response) => {
         ],
       );
 
-      const imagens: any[] = (item.imagens || []).slice(0, 3);
-      for (let i = 0; i < imagens.length; i++) {
-        await conn.execute(
-          'INSERT INTO item_imagens (item_pedido_id, imagem_base64, ordem) VALUES (?, ?, ?)',
-          [itemResult.insertId, imagens[i].imagem_base64, i],
-        );
+      if (Array.isArray(item.imagens)) {
+        await sincronizarImagens(conn, 'item_imagens', itemResult.insertId, item.imagens, MAX_IMAGENS_ITEM);
       }
     }
 
@@ -171,14 +174,7 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
         }
 
         if (Array.isArray(item.imagens)) {
-          await conn.execute('DELETE FROM item_imagens WHERE item_pedido_id = ?', [itemId]);
-          const imagens = item.imagens.slice(0, 3);
-          for (let i = 0; i < imagens.length; i++) {
-            await conn.execute(
-              'INSERT INTO item_imagens (item_pedido_id, imagem_base64, ordem) VALUES (?, ?, ?)',
-              [itemId, imagens[i].imagem_base64, i],
-            );
-          }
+          await sincronizarImagens(conn, 'item_imagens', itemId, item.imagens, MAX_IMAGENS_ITEM);
         }
       }
     }

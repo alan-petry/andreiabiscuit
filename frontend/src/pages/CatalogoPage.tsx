@@ -11,12 +11,18 @@ function whatsappUrl(nome: string) {
 
 function ModalProduto({ produto, onClose }: { produto: any; onClose: () => void }) {
   const [imgIdx, setImgIdx] = useState(0);
-  const [lightbox, setLightbox] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<any | null>(null);
   const imagens = produto.imagens || [];
 
   return (
     <>
-      {lightbox && <Lightbox src={lightbox} onClose={() => setLightbox(null)} />}
+      {lightbox && (
+        <Lightbox
+          src={lightbox.imagem_base64}
+          originalUrl={lightbox.id ? `/catalogo/imagens/${lightbox.id}/original` : undefined}
+          onClose={() => setLightbox(null)}
+        />
+      )}
       <div className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
       <div
         className="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl overflow-hidden max-h-[90vh] flex flex-col"
@@ -29,7 +35,7 @@ function ModalProduto({ produto, onClose }: { produto: any; onClose: () => void 
               src={imagens[imgIdx].imagem_base64}
               alt=""
               className="w-full h-64 object-contain cursor-zoom-in"
-              onClick={() => setLightbox(imagens[imgIdx].imagem_base64)}
+              onClick={() => setLightbox(imagens[imgIdx])}
             />
           ) : (
             <div className="w-full h-48 flex items-center justify-center text-gray-300 text-5xl">🎀</div>

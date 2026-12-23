@@ -1,42 +1,50 @@
 import { useRef, useState } from 'react';
 import Lightbox from './Lightbox';
-import { lerImagemComprimida } from '../utils/imagem';
+import { Foto, lerFoto } from '../utils/imagem';
 
 interface Props {
-  imagens: string[];
-  onChange: (imagens: string[]) => void;
+  fotos: Foto[];
+  onChange: (fotos: Foto[]) => void;
   maxImagens?: number;
+  /** Base da API para a original de uma foto gravada, ex: /produtos/imagens */
+  originalBase: string;
 }
 
-export default function ImageUpload({ imagens, onChange, maxImagens = 3 }: Props) {
+export default function ImageUpload({ fotos, onChange, maxImagens = 3, originalBase }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [ampliada, setAmpliada] = useState<string | null>(null);
+  const [ampliada, setAmpliada] = useState<Foto | null>(null);
 
   function handleFiles(files: FileList | null) {
     if (!files) return;
-    const disponivel = maxImagens - imagens.length;
+    const disponivel = maxImagens - fotos.length;
     const selecionados = Array.from(files).slice(0, disponivel);
-    Promise.all(selecionados.map(lerImagemComprimida)).then((novas) => onChange([...imagens, ...novas]));
+    Promise.all(selecionados.map(lerFoto)).then((novas) => onChange([...fotos, ...novas]));
   }
 
   function remover(e: React.MouseEvent, idx: number) {
     e.stopPropagation();
-    onChange(imagens.filter((_, i) => i !== idx));
+    onChange(fotos.filter((_, i) => i !== idx));
   }
 
   return (
     <>
-      {ampliada && <Lightbox src={ampliada} onClose={() => setAmpliada(null)} />}
+      {ampliada && (
+        <Lightbox
+          src={ampliada.original ?? ampliada.src}
+          originalUrl={ampliada.id ? `${originalBase}/${ampliada.id}/original` : undefined}
+          onClose={() => setAmpliada(null)}
+        />
+      )}
 
       <div className="space-y-2">
         <div className="flex gap-2 flex-wrap">
-          {imagens.map((src, idx) => (
-            <div key={idx} className="relative w-24 h-24">
+          {fotos.map((foto, idx) => (
+            <div key={foto.id ?? `nova-${idx}`} className="relative w-24 h-24">
               <img
-                src={src}
+                src={foto.src}
                 alt=""
                 className="w-24 h-24 object-cover rounded-lg border border-gray-200 cursor-zoom-in active:opacity-80"
-                onClick={() => setAmpliada(src)}
+                onClick={() => setAmpliada(foto)}
               />
               <button
                 type="button"
@@ -47,7 +55,7 @@ export default function ImageUpload({ imagens, onChange, maxImagens = 3 }: Props
               </button>
             </div>
           ))}
-          {imagens.length < maxImagens && (
+          {fotos.length < maxImagens && (
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
@@ -64,9 +72,9 @@ export default function ImageUpload({ imagens, onChange, maxImagens = 3 }: Props
           accept="image/*"
           multiple
           className="hidden"
-          onChange={(e) => handleFiles(e.target.files)}
+          onChange={(e) => { handleFiles(e.target.files); e.target.value = ''; }}
         />
-        <p className="text-xs text-gray-400">{imagens.length}/{maxImagens} fotos</p>
+        <p className="text-xs text-gray-400">{fotos.length}/{maxImagens} fotos</p>
       </div>
     </>
   );
