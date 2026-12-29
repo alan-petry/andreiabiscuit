@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../services/api';
+import { contemBusca } from '../utils/busca';
 
 function ClienteForm({ id }: { id?: string }) {
   const navigate = useNavigate();
@@ -81,7 +82,7 @@ function ClienteLista() {
   useEffect(() => { api.get('/clientes').then((r) => setClientes(r.data)); }, []);
 
   const filtrados = clientes.filter((c) =>
-    c.nome.toLowerCase().includes(busca.toLowerCase()) ||
+    contemBusca(c.nome, busca) ||
     c.telefone?.includes(busca),
   );
 

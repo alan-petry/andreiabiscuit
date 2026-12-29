@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import api from '../services/api';
+import ClienteSelect from '../components/ClienteSelect';
 import ImageUpload from '../components/ImageUpload';
 import OrcamentoModal from '../components/OrcamentoModal';
 import { Foto, fotosDoServidor, fotosParaEnvio } from '../utils/imagem';
@@ -151,7 +152,20 @@ export default function PedidoFormPage() {
     }));
   }
 
-  function addItem() { setItens((prev) => [...prev, novoItem()]); }
+  // o item novo herda as datas do último item da lista
+  function addItem() {
+    setItens((prev) => {
+      const ultimo = prev[prev.length - 1];
+      const item = novoItem();
+      if (ultimo) {
+        item.previsao_entrega = ultimo.previsao_entrega;
+        item.data_entrega = ultimo.data_entrega;
+        // mesma regra de setItem: com data de entrega, o item está entregue
+        if (item.data_entrega) item.status = 'entregue';
+      }
+      return [...prev, item];
+    });
+  }
   function removeItem(idx: number) { setItens((prev) => prev.filter((_, i) => i !== idx)); }
 
   function setPagamentoField(idx: number, field: keyof Pagamento, value: string) {
@@ -302,11 +316,8 @@ export default function PedidoFormPage() {
             <div className="card space-y-4">
               <h2 className="font-semibold text-gray-700">Dados do pedido</h2>
               <div>
-                <label className="label">Cliente *</label>
-                <select className="input" value={form.cliente_id} onChange={(e) => setFormField('cliente_id', e.target.value)} required>
-                  <option value="">Selecione...</option>
-                  {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-                </select>
+                <label className="label" htmlFor="cliente">Cliente *</label>
+                <ClienteSelect id="cliente" clientes={clientes} value={form.cliente_id} onChange={(v) => setFormField('cliente_id', v)} />
               </div>
               <div>
                 <label className="label">Data do pedido *</label>

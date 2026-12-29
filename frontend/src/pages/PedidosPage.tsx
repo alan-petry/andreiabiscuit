@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import { contemBusca } from '../utils/busca';
 
 const STATUS_LABELS: Record<string, { label: string; cor: string }> = {
   pendente: { label: 'Pendente', cor: 'bg-yellow-100 text-yellow-800' },
@@ -54,7 +55,7 @@ export default function PedidosPage() {
     if (filtroMesAno && mesAno !== filtroMesAno) return false;
     const status = derivarStatus(p.item_statuses || []);
     if (filtroStatus && status !== filtroStatus) return false;
-    if (busca && !p.cliente_nome.toLowerCase().includes(busca.toLowerCase())) return false;
+    if (busca && !contemBusca(p.cliente_nome, busca)) return false;
     return true;
   });
 
@@ -72,7 +73,7 @@ export default function PedidosPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold">Pedidos</h1>
-        <button onClick={() => navigate('/pedidos/novo')} className="btn-primary text-xs px-3 py-2">+ Novo</button>
+        <button onClick={() => navigate('/pedidos/novo')} className="btn bg-green-700 text-white hover:bg-green-800 active:bg-green-900 text-xs px-3 py-2">+ Novo</button>
       </div>
 
       <select
